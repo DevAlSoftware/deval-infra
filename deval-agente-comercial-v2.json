@@ -1,0 +1,139 @@
+{
+  "name": "DEVAL - Agente Comercial MVP",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "deval-lead",
+        "responseMode": "lastNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "name": "Webhook Formulario",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        -240,
+        0
+      ],
+      "id": "24c609a5-677e-4983-8e36-bf0c50afc82a",
+      "webhookId": "9489ad72-03d7-42f5-8d48-0fcf43af4576"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8080/api/v1/leads/evaluate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {}
+      },
+      "name": "Evaluar en Java Core",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "ae9f922c-2967-4d2f-ad1a-cc8b418df200"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: \"OK\", datos: $('Evaluar en Java Core').item.json, analisisIA: $json.content.parts[0].text }) }}\n",
+        "options": {}
+      },
+      "name": "Responder al Cliente",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        592,
+        0
+      ],
+      "id": "ad3b99d2-0101-4c53-b0a2-692877fe4474"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.5-flash-lite",
+          "mode": "list",
+          "cachedResultName": "Gemini 3.5 Flash Lite"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Eres el Arquitecto de Soluciones de DEVAL (DevAl Software) en Medellín.\nUn cliente llamado {{ $('Webhook Formulario').item.json.body.clientName }} de la empresa {{ $('Webhook Formulario').item.json.body.companyName }} solicita el servicio {{ $('Webhook Formulario').item.json.body.serviceType }}.\nSu necesidad es: \"{{ $('Webhook Formulario').item.json.body.description }}\".\nNuestro motor Java asignó prioridad {{ $json.priority }} y un presupuesto base de ${{ $json.estimatedBudgetUsd }} USD.\nRedacta una respuesta ejecutiva y cercana de máximo 4 líneas explicando cómo DEVAL resolvería su caso y confirmando su estimado base.\n"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "3a3d1153-c881-4973-8f00-5554e448ac24",
+      "name": "Message a model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "l9xkYXI5VsreH8kv",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook Formulario": {
+      "main": [
+        [
+          {
+            "node": "Evaluar en Java Core",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluar en Java Core": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Responder al Cliente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "7031397c-f5fe-4f93-9765-8b0e6b5c4d0b",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "9022ac8f27c901594ece4a14dc51ea238508252d458fd3f5542d230cb32787c9"
+  },
+  "nodeGroups": [],
+  "id": "zoueJitdi1LgFI6C",
+  "tags": []
+}
