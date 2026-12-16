@@ -1,0 +1,283 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "deval-agent",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        -672,
+        -176
+      ],
+      "id": "91101853-4461-4d6e-a429-08d7e16d69b5",
+      "name": "Webhook",
+      "webhookId": "220d3c08-af71-492e-a9dd-3787039b049e"
+    },
+    {
+      "parameters": {
+        "url": "=http://host.docker.internal:8080/api/v1/platform/tenants/{{ $json.body.tenantSlug }}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -528,
+        -176
+      ],
+      "id": "16f844c5-b339-4db3-8628-5984a5e9ca6f",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/19IIQWk8JeaLHF_XiTmOwu6k6TjUS1X7k95D-RAhtY2E/edit?gid=0#gid=0",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Catalogo",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -368,
+        -176
+      ],
+      "id": "0a4f7a6d-33f2-4008-9136-b419bad8ec6b",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "61hwYqx20X64ed82",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.5-flash-lite",
+          "mode": "id"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "={{ $('HTTP Request').item.json.systemPrompt }}\nCatálogo actual del negocio: {{ JSON.stringify($input.all().map(i => i.json)) }}\nMensaje del cliente ({{ $('Webhook').item.json.body.customerName }}, contacto: {{ $('Webhook').item.json.body.customerContact || 'No registrado' }}): \"{{ $('Webhook').item.json.body.message }}\"\n\nAnaliza el mensaje y responde ÚNICAMENTE un objeto JSON válido (sin comillas invertidas de markdown) con esta estructura exacta:\n{\n  \"accion\": \"CONSULTA\" o \"CONFIRMAR_ORDEN\",\n  \"respuestaChat\": \"Tu respuesta natural, cálida y corta estilo WhatsApp en español\",\n  \"datosOrden\": {\n    \"orderType\": \"BOOKING\" o \"SALE_ORDER\",\n    \"itemsJson\": \"Nombre del servicio o producto solicitado\",\n    \"totalAmount\": 0,\n    \"scheduledDate\": \"YYYY-MM-DD o null\",\n    \"scheduledTime\": \"HH:MM o null\"\n  }\n}\nRegla: Solo usa \"CONFIRMAR_ORDEN\" si el cliente ya indicó explícitamente qué servicio/producto quiere y (si es cita) la fecha y hora. Si falta algún dato, usa \"CONSULTA\" y pídeselo amablemente en \"respuestaChat\".\n"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        -224,
+        -176
+      ],
+      "id": "17ffc5d4-43f5-4e99-a21a-f170eb875c05",
+      "name": "Message a model",
+      "executeOnce": true,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "l9xkYXI5VsreH8kv",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({\n  status: \"OK\",\n  accion: $('Code in JavaScript').item.json.accion,\n  respuestaAgente: $('Code in JavaScript').item.json.respuestaChat,\n  ordenId: $json.id || null\n}) }}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        752,
+        -176
+      ],
+      "id": "25da1c6e-8bf5-4bb2-a067-6e2c64c6596e",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "jsCode": "const rawText = $input.first().json.content.parts[0].text.replace(/```json|```/g, '').trim();\nreturn [{ json: JSON.parse(rawText) }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        48,
+        -176
+      ],
+      "id": "bb6ae372-7dcf-44e6-8baa-0b3afdb538ba",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "880c2583-c245-4024-89a5-590e481d17be",
+              "leftValue": "={{ $json.accion }}",
+              "rightValue": "CONFIRMAR_ORDEN",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        272,
+        -176
+      ],
+      "id": "f2e16cd8-aa7d-44bb-a1c7-93dd1235a91c",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://host.docker.internal:8080/api/v1/platform/tenants/{{ $('Webhook').item.json.body.tenantSlug }}/orders\n",
+        "sendBody": true,
+        "specifyBody": "=json",
+        "bodyParameters": {
+          "parameters": [
+            {}
+          ]
+        },
+        "jsonBody": "={{ JSON.stringify({\n  customerName: $('Webhook').item.json.body.customerName,\n  customerContact: $('Webhook').item.json.body.customerContact || '3000000000',\n  orderType: $('Code in JavaScript').item.json.datosOrden.orderType,\n  itemsJson: $('Code in JavaScript').item.json.datosOrden.itemsJson,\n  totalAmount: $('Code in JavaScript').item.json.datosOrden.totalAmount,\n  scheduledDate: $('Code in JavaScript').item.json.datosOrden.scheduledDate,\n  scheduledTime: $('Code in JavaScript').item.json.datosOrden.scheduledTime\n}) }}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        496,
+        -272
+      ],
+      "id": "fdae5f4f-7a83-4e94-9448-830146776583",
+      "name": "HTTP Request1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "126b0b53-825c-431f-a333-f0ead2381f98",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "9022ac8f27c901594ece4a14dc51ea238508252d458fd3f5542d230cb32787c9"
+  },
+  "nodeGroups": [],
+  "id": "a8B82KyJD94HLJ17",
+  "tags": []
+}
