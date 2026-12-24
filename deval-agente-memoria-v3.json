@@ -1,0 +1,389 @@
+{
+  "name": "DEVAL - Agente Multi-Nicho v1",
+  "nodes": [
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.5-flash-lite",
+          "mode": "id"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "={{ $('HTTP Request2').first().json.systemPrompt }}\nCatálogo actual del negocio: {{ JSON.stringify($('Get row(s) in sheet1').all().map(i => i.json)) }}\nHistorial reciente de esta conversación: {{ JSON.stringify($('Leer Historial').all().map(i => i.json)) }}\nMensaje actual del cliente ({{ $('Webhook1').first().json.body.customerName }}, contacto: {{ $('Webhook1').first().json.body.customerContact }}): \"{{ $('Webhook1').first().json.body.message }}\"\n\nResponde ÚNICAMENTE un objeto JSON válido (sin markdown) con esta estructura exacta:\n{\n  \"accion\": \"CONSULTA\" o \"CONFIRMAR_ORDEN\",\n  \"respuestaChat\": \"Tu respuesta natural y corta estilo WhatsApp en español\",\n  \"datosOrden\": {\n    \"orderType\": \"BOOKING\" o \"SALE_ORDER\",\n    \"itemsJson\": \"Servicio o producto acordado en la conversación\",\n    \"totalAmount\": 0,\n    \"scheduledDate\": \"YYYY-MM-DD o null\",\n    \"scheduledTime\": \"HH:MM o null\"\n  }\n}\n"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1200,
+        352
+      ],
+      "id": "4eef24f4-be9b-494c-bddc-267afd60b26d",
+      "name": "Message a model",
+      "executeOnce": true,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "l9xkYXI5VsreH8kv",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "deval-agent",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        528,
+        352
+      ],
+      "id": "e6c97ddf-3ee4-446b-b616-845e09254f80",
+      "name": "Webhook1",
+      "webhookId": "ae9a6f26-ad0a-47f0-9bb5-72a07e35f205"
+    },
+    {
+      "parameters": {
+        "url": "=http://host.docker.internal:8080/api/v1/platform/tenants/{{ $json.body.tenantSlug }}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        672,
+        352
+      ],
+      "id": "cf00b17b-0ef2-4b3a-bbb1-594c76186946",
+      "name": "HTTP Request2"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/19IIQWk8JeaLHF_XiTmOwu6k6TjUS1X7k95D-RAhtY2E/edit?gid=0#gid=0",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Catalogo",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        832,
+        352
+      ],
+      "id": "81ab8ae2-7d12-424d-902c-769689fbe5e9",
+      "name": "Get row(s) in sheet1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "61hwYqx20X64ed82",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: \"OK\", accion: $('Code in JavaScript1').first().json.accion, respuestaAgente: $('Code in JavaScript1').first().json.respuestaChat, ordenId: $('HTTP Request3').isExecuted ? $('HTTP Request3').first().json.id : null }) }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "POST, OPTIONS"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2624,
+        352
+      ],
+      "id": "e3db827a-9eee-42fb-a84f-c9c767f6d0a5",
+      "name": "Respond to Webhook1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const rawText = $input.first().json.content.parts[0].text.replace(/```json|```/g, '').trim();\nreturn [{ json: JSON.parse(rawText) }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1472,
+        352
+      ],
+      "id": "00951f07-4393-4c90-a025-ffa6d2537f63",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "880c2583-c245-4024-89a5-590e481d17be",
+              "leftValue": "={{ $('Code in JavaScript1').first().json.accion }}",
+              "rightValue": "CONFIRMAR_ORDEN",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2144,
+        352
+      ],
+      "id": "dacb7b8f-0db3-4fbf-987b-e966b7c25734",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://host.docker.internal:8080/api/v1/platform/tenants/{{  $('Webhook1').first().json.body.tenantSlug }}/orders",
+        "sendBody": true,
+        "specifyBody": "=json",
+        "bodyParameters": {
+          "parameters": [
+            {}
+          ]
+        },
+        "jsonBody": "={{ JSON.stringify({ customerName: $('Webhook1').first().json.body.customerName, customerContact: $('Webhook1').first().json.body.customerContact || '3000000000', orderType: $('Code in JavaScript1').first().json.datosOrden.orderType, itemsJson: $('Code in JavaScript1').first().json.datosOrden.itemsJson, totalAmount: $('Code in JavaScript1').first().json.datosOrden.totalAmount, scheduledDate: $('Code in JavaScript1').first().json.datosOrden.scheduledDate, scheduledTime: $('Code in JavaScript1').first().json.datosOrden.scheduledTime }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2368,
+        256
+      ],
+      "id": "fe2c78d9-4881-4e5c-b13f-e3d27d1944ef",
+      "name": "HTTP Request3"
+    },
+    {
+      "parameters": {
+        "url": "=http://host.docker.internal:8080/api/v1/platform/tenants/{{ $('Webhook1').first().json.body.tenantSlug }}/memory/{{ $('Webhook1').first().json.body.customerContact || 'default' }}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1056,
+        352
+      ],
+      "id": "13fa1bff-0bf7-420e-be8d-02a3b9a5a466",
+      "name": "Leer Historial",
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://host.docker.internal:8080/api/v1/platform/tenants/{{  $('Webhook1').first().json.body.tenantSlug }}/memory",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ customerContact: $('Webhook1').first().json.body.customerContact || 'default', role: 'USER', content: $('Webhook1').first().json.body.message }) }}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1664,
+        352
+      ],
+      "id": "4cf7cd71-9d65-4166-b0c7-fc1a9c535939",
+      "name": "Guardar Msg Usuario",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://host.docker.internal:8080/api/v1/platform/tenants/{{  $('Webhook1').first().json.body.tenantSlug }}/memory",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ customerContact: $('Webhook1').first().json.body.customerContact || 'default', role: 'ASSISTANT', content: $('Code in JavaScript1').first().json.respuestaChat }) }}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1872,
+        336
+      ],
+      "id": "f0e96606-1a43-4da9-a65d-528e3b9ae0fe",
+      "name": "Guardar Msg Agente",
+      "alwaysOutputData": true
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request2": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet1": {
+      "main": [
+        [
+          {
+            "node": "Leer Historial",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Guardar Msg Usuario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request3",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond to Webhook1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request3": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer Historial": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar Msg Usuario": {
+      "main": [
+        [
+          {
+            "node": "Guardar Msg Agente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar Msg Agente": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "da2f479c-ce7a-44a1-9b25-8891eeb4c475",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "9022ac8f27c901594ece4a14dc51ea238508252d458fd3f5542d230cb32787c9"
+  },
+  "nodeGroups": [],
+  "id": "a8B82KyJD94HLJ17",
+  "tags": []
+}
